@@ -9,6 +9,7 @@ defaults, and IDE autocomplete for every config value.
 
 from functools import lru_cache
 from typing import List
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -95,6 +96,14 @@ class Settings(BaseSettings):
             v = v.replace("postgres://", "postgresql://", 1)
         if v.startswith("postgresql://"):
             v = v.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+        if v.startswith("postgresql+asyncpg://"):
+            parts = urlsplit(v)
+            query = dict(parse_qsl(parts.query, keep_blank_values=True))
+            query.pop("sslmode", None)
+            query.pop("channel_binding", None)
+            query["ssl"] = "require"
+            v = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
         return v
 
     @field_validator("DATABASE_URL_SYNC", mode="before")
@@ -108,8 +117,15 @@ class Settings(BaseSettings):
 
     def model_post_init(self, __context) -> None:
         if self.DATABASE_URL.startswith("postgresql+asyncpg://"):
-            self.DATABASE_URL_SYNC = self.DATABASE_URL.replace(
+            sync_url = self.DATABASE_URL.replace(
                 "postgresql+asyncpg://", "postgresql://", 1
+            )
+            parts = urlsplit(sync_url)
+            query = dict(parse_qsl(parts.query, keep_blank_values=True))
+            query.pop("ssl", None)
+            query["sslmode"] = "require"
+            self.DATABASE_URL_SYNC = urlunsplit(
+                (parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment)
             )
 
     @property
