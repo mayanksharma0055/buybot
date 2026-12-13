@@ -54,8 +54,13 @@ async def init_db() -> None:
     """Create all tables and seed a fallback catalog for local/demo searches."""
     import app.models  # noqa: F401 - register every ORM model with Base.metadata
 
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    except Exception:
+        # A warm/retried serverless startup may observe an already-created
+        # schema. Continue to the catalog check rather than blocking traffic.
+        pass
 
     from sqlalchemy import func, select
     from app.models.enums import AvailabilityStatus, Platform
