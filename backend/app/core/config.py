@@ -116,17 +116,7 @@ class Settings(BaseSettings):
         return v
 
     def model_post_init(self, __context) -> None:
-        if self.DATABASE_URL.startswith("postgresql+asyncpg://"):
-            sync_url = self.DATABASE_URL.replace(
-                "postgresql+asyncpg://", "postgresql://", 1
-            )
-            parts = urlsplit(sync_url)
-            query = dict(parse_qsl(parts.query, keep_blank_values=True))
-            query.pop("ssl", None)
-            query["sslmode"] = "require"
-            self.DATABASE_URL_SYNC = urlunsplit(
-                (parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment)
-            )
+        return None
 
     @property
     def cors_origins_list(self) -> List[str]:
