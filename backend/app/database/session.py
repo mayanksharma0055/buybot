@@ -52,6 +52,8 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 async def init_db() -> None:
     """Create all tables and seed a fallback catalog for local/demo searches."""
+    import app.models  # noqa: F401 - register every ORM model with Base.metadata
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
