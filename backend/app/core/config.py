@@ -88,6 +88,30 @@ class Settings(BaseSettings):
     def _validate_cors(cls, v: str) -> str:
         return v
 
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def _normalize_async_database_url(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            v = v.replace("postgres://", "postgresql://", 1)
+        if v.startswith("postgresql://"):
+            v = v.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return v
+
+    @field_validator("DATABASE_URL_SYNC", mode="before")
+    @classmethod
+    def _normalize_sync_database_url(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            v = v.replace("postgres://", "postgresql://", 1)
+        if v.startswith("postgresql+asyncpg://"):
+            v = v.replace("postgresql+asyncpg://", "postgresql://", 1)
+        return v
+
+    def model_post_init(self, __context) -> None:
+        if self.DATABASE_URL.startswith("postgresql+asyncpg://"):
+            self.DATABASE_URL_SYNC = self.DATABASE_URL.replace(
+                "postgresql+asyncpg://", "postgresql://", 1
+            )
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
